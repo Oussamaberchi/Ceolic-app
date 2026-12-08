@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">سيلياك الجزائر</string>
+    <string name="tab_map">الخريطة</string>
+    <string name="tab_products">المنتجات</string>
+    <string name="tab_health">صحتي</string>
+    <string name="tab_community">المجتمع</string>
+    <string name="sign_in_google">الدخول السريع بحساب Google</string>
+    <string name="privacy_policy_title">سياسة الخصوصية</string>
+    <string name="delete_account_label">حذف حسابي نهائياً</string>
+</resources>

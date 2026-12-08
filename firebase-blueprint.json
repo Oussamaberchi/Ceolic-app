@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and preferences for a signed-in Celiac Algeria user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "displayName": { "type": "string", "description": "Display name shown in profile and posts" },
+        "wilayaCode": { "type": "integer", "description": "Algerian Wilaya code from 1 to 58" },
+        "wilayaName": { "type": "string", "description": "Arabic name of the selected Wilaya" },
+        "roleTag": { "type": "string", "enum": ["patient", "parent", "family", "supporter"] },
+        "referralCode": { "type": "string", "description": "User's personal referral code" },
+        "referredByCode": { "type": "string", "description": "Optional referral code redeemed by this user" },
+        "invitedCount": { "type": "integer", "description": "Cached count of invited friends" },
+        "verifiedShopsCount": { "type": "integer", "description": "Count of shops added by this user" },
+        "adFreeUntilMillis": { "type": "integer", "description": "Epoch millis until interstitial ads are disabled" },
+        "blockedUserIds": { "type": "array", "description": "List of blocked user IDs for UGC safety" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "wilayaCode", "wilayaName", "roleTag", "referralCode", "invitedCount", "verifiedShopsCount", "adFreeUntilMillis", "blockedUserIds", "createdAt", "updatedAt"]
+    },
+    "WeightLog": {
+      "title": "WeightLog",
+      "description": "Personal weight tracking entry in kilograms.",
+      "type": "object",
+      "properties": {
+        "weightKg": { "type": "number", "description": "Weight measurement in kg" },
+        "note": { "type": "string", "description": "Optional health note" },
+        "loggedDateMillis": { "type": "integer", "description": "Epoch millis of the measurement date" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["weightKg", "loggedDateMillis", "createdAt"]
+    },
+    "VitaminSupplement": {
+      "title": "VitaminSupplement",
+      "description": "Daily or weekly supplement checklist item for celiac care.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "description": "Arabic name of the supplement" },
+        "dosage": { "type": "string", "description": "Dosage description" },
+        "frequency": { "type": "string", "enum": ["daily", "weekly"] },
+        "takenToday": { "type": "boolean", "description": "Whether checked off for the current period" },
+        "reminderEnabled": { "type": "boolean", "description": "Whether reminder preference is active" },
+        "reminderHour": { "type": "integer", "description": "Preferred reminder hour 0..23" },
+        "lastTakenDateKey": { "type": "string", "description": "YYYY-MM-DD key when last taken" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["nameAr", "dosage", "frequency", "takenToday", "reminderEnabled", "reminderHour", "lastTakenDateKey", "createdAt", "updatedAt"]
+    },
+    "GlutenFreeShop": {
+      "title": "GlutenFreeShop",
+      "description": "Crowdsourced gluten-free shop, bakery, supermarket, or pharmacy in Algeria.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Shop name" },
+        "category": { "type": "string", "enum": ["bakery", "supermarket", "pharmacy", "specialty"] },
+        "wilayaCode": { "type": "integer", "description": "Algerian Wilaya code 1..58" },
+        "wilayaName": { "type": "string", "description": "Arabic name of the Wilaya" },
+        "address": { "type": "string", "description": "Street or neighborhood address" },
+        "latitude": { "type": "number", "description": "Latitude coordinate" },
+        "longitude": { "type": "number", "description": "Longitude coordinate" },
+        "availableItems": { "type": "string", "description": "Summary of gluten-free items available" },
+        "status": { "type": "string", "enum": ["pending", "verified"] },
+        "confirmationsCount": { "type": "integer", "description": "Distinct user confirmations count; auto-verified at 5" },
+        "createdBy": { "type": "string", "description": "UID of the user who added the shop" },
+        "createdByName": { "type": "string", "description": "Display name of the creator" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["name", "category", "wilayaCode", "wilayaName", "address", "latitude", "longitude", "availableItems", "status", "confirmationsCount", "createdBy", "createdByName", "visibility", "createdAt", "updatedAt"]
+    },
+    "ShopConfirmation": {
+      "title": "ShopConfirmation",
+      "description": "Unique 1-per-user confirmation record for a gluten-free shop.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID matching document ID" },
+        "shopId": { "type": "string", "description": "Parent shop ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on confirmation" }
+      },
+      "required": ["userId", "shopId", "createdAt"]
+    },
+    "ProductEntry": {
+      "title": "ProductEntry",
+      "description": "Community-submitted or verified Algerian supermarket product safety entry.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "description": "Product name in Arabic" },
+        "brand": { "type": "string", "description": "Brand or manufacturer name" },
+        "category": { "type": "string", "enum": ["sodas", "dairy", "canned", "flours", "snacks"] },
+        "safetyStatus": { "type": "string", "enum": ["safe", "traces", "unsafe"] },
+        "verificationStatus": { "type": "string", "enum": ["verified", "suggested"] },
+        "lastVerifiedDate": { "type": "string", "description": "Date string YYYY-MM-DD" },
+        "notesAr": { "type": "string", "description": "Ingredients and celiac safety notes" },
+        "submittedBy": { "type": "string", "description": "UID of submitter" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["nameAr", "brand", "category", "safetyStatus", "verificationStatus", "lastVerifiedDate", "notesAr", "submittedBy", "visibility", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Support Q&A, recipe, or tip post in the Celiac community feed.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "UID of post author" },
+        "authorName": { "type": "string", "description": "Author display name" },
+        "authorWilaya": { "type": "string", "description": "Author Wilaya name" },
+        "authorBadge": { "type": "string", "enum": ["none", "verified_contributor", "wilaya_ambassador"] },
+        "category": { "type": "string", "enum": ["question", "recipe", "tip", "experience"] },
+        "title": { "type": "string", "description": "Post headline" },
+        "body": { "type": "string", "description": "Post content" },
+        "likesCount": { "type": "integer", "description": "Total likes" },
+        "commentsCount": { "type": "integer", "description": "Total comments" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["authorId", "authorName", "authorWilaya", "authorBadge", "category", "title", "body", "likesCount", "commentsCount", "visibility", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Unique 1-per-user like record for a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID matching document ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on like" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "description": "Parent post ID" },
+        "authorId": { "type": "string", "description": "Comment author UID" },
+        "authorName": { "type": "string", "description": "Comment author display name" },
+        "authorBadge": { "type": "string", "enum": ["none", "verified_contributor", "wilaya_ambassador"] },
+        "body": { "type": "string", "description": "Comment body text" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["postId", "authorId", "authorName", "authorBadge", "body", "visibility", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "UGC moderation report for Play Store compliance.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "description": "UID of reporting user" },
+        "targetType": { "type": "string", "enum": ["post", "comment", "shop", "product"] },
+        "targetId": { "type": "string", "description": "ID of reported item" },
+        "targetAuthorId": { "type": "string", "description": "UID of reported content author" },
+        "reason": { "type": "string", "description": "Report category/reason" },
+        "details": { "type": "string", "description": "Additional details" },
+        "status": { "type": "string", "enum": ["open"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "targetAuthorId", "reason", "details", "status", "createdAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Public referral code record tracking impact count and 7-day ad-free rewards.",
+      "type": "object",
+      "properties": {
+        "inviterId": { "type": "string", "description": "UID of code owner" },
+        "inviterDisplayName": { "type": "string", "description": "Display name of inviter" },
+        "referralCode": { "type": "string", "description": "Unique referral code matching doc ID" },
+        "redeemedCount": { "type": "integer", "description": "Number of invited friends who redeemed" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["inviterId", "inviterDisplayName", "referralCode", "redeemedCount", "visibility", "createdAt", "updatedAt"]
+    },
+    "ReferralRedemption": {
+      "title": "ReferralRedemption",
+      "description": "Unique 1-per-user redemption record for a referral code.",
+      "type": "object",
+      "properties": {
+        "redeemerId": { "type": "string", "description": "UID matching document ID" },
+        "referralCode": { "type": "string", "description": "Parent referral code" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on redemption" }
+      },
+      "required": ["redeemerId", "referralCode", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, wilaya selection, blocked users, and ad-free status"
+    },
+    "/users/{userId}/weightLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WeightLog" },
+      "description": "Personal weight tracking entries for the health dashboard"
+    },
+    "/users/{userId}/vitamins/{vitaminId}": {
+      "schema": { "$ref": "#/entities/VitaminSupplement" },
+      "description": "Personal celiac vitamins and supplements checklist"
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/GlutenFreeShop" },
+      "description": "Crowdsourced gluten-free shops across all 58 Algerian wilayas"
+    },
+    "/shops/{shopId}/confirmations/{confUid}": {
+      "schema": { "$ref": "#/entities/ShopConfirmation" },
+      "description": "Unique per-user confirmations enforcing 5-confirmation verification threshold"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductEntry" },
+      "description": "Community-submitted Algerian gluten-free product directory entries"
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Celiac support Q&A, recipes, and tips feed"
+    },
+    "/communityPosts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Per-user likes on community posts"
+    },
+    "/communityPosts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CommunityComment" },
+      "description": "Comments on community posts"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "User-submitted UGC moderation reports"
+    },
+    "/referrals/{referralCode}": {
+      "schema": { "$ref": "#/entities/ReferralRecord" },
+      "description": "Personal referral codes and impact counters"
+    },
+    "/referrals/{referralCode}/redemptions/{redeemerUid}": {
+      "schema": { "$ref": "#/entities/ReferralRedemption" },
+      "description": "Unique per-user referral redemptions"
+    }
+  }
+}

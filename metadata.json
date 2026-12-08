@@ -1,0 +1,6 @@
+{
+  "name": "سيلياك الجزائر",
+  "description": "دليل مرضى السيلياك وعائلاتهم في الجزائر — خريطة المحلات الخالية من الغلوتين، دليل المنتجات، متابعة الصحة، ومجتمع الدعم",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

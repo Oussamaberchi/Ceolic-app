@@ -1,0 +1,492 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'wilayaCode', 'wilayaName',
+               'roleTag', 'referralCode', 'invitedCount', 'verifiedShopsCount',
+               'adFreeUntilMillis', 'blockedUserIds', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'wilayaCode', 'wilayaName',
+               'roleTag', 'referralCode', 'referredByCode', 'invitedCount',
+               'verifiedShopsCount', 'adFreeUntilMillis', 'blockedUserIds',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.wilayaCode is int && data.wilayaCode >= 1 && data.wilayaCode <= 58 &&
+             data.wilayaName is string && data.wilayaName.size() >= 1 && data.wilayaName.size() <= 60 &&
+             data.roleTag in ['patient', 'parent', 'family', 'supporter'] &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 20 &&
+             (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() >= 4 && data.referredByCode.size() <= 20)) &&
+             data.invitedCount is int && data.invitedCount >= 0 && data.invitedCount <= 100000 &&
+             data.verifiedShopsCount is int && data.verifiedShopsCount >= 0 && data.verifiedShopsCount <= 100000 &&
+             data.adFreeUntilMillis is int && data.adFreeUntilMillis >= 0 &&
+             data.blockedUserIds is list && data.blockedUserIds.size() <= 100 &&
+             (data.blockedUserIds.size() == 0 || data.blockedUserIds[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWeightLog(data) {
+      return data.keys().hasAll(['weightKg', 'loggedDateMillis', 'createdAt']) &&
+             data.keys().hasOnly(['weightKg', 'note', 'loggedDateMillis', 'createdAt']) &&
+             data.weightKg is number && data.weightKg >= 2.0 && data.weightKg <= 300.0 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.loggedDateMillis is int && data.loggedDateMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidVitamin(data) {
+      return data.keys().hasAll([
+               'nameAr', 'dosage', 'frequency', 'takenToday',
+               'reminderEnabled', 'reminderHour', 'lastTakenDateKey',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'nameAr', 'dosage', 'frequency', 'takenToday',
+               'reminderEnabled', 'reminderHour', 'lastTakenDateKey',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80 &&
+             data.dosage is string && data.dosage.size() <= 80 &&
+             data.frequency in ['daily', 'weekly'] &&
+             data.takenToday is bool &&
+             data.reminderEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.lastTakenDateKey is string && data.lastTakenDateKey.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShop(data) {
+      return data.keys().hasAll([
+               'name', 'category', 'wilayaCode', 'wilayaName', 'address',
+               'latitude', 'longitude', 'availableItems', 'status',
+               'confirmationsCount', 'createdBy', 'createdByName',
+               'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name', 'category', 'wilayaCode', 'wilayaName', 'address',
+               'latitude', 'longitude', 'availableItems', 'status',
+               'confirmationsCount', 'createdBy', 'createdByName',
+               'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.category in ['bakery', 'supermarket', 'pharmacy', 'specialty'] &&
+             data.wilayaCode is int && data.wilayaCode >= 1 && data.wilayaCode <= 58 &&
+             data.wilayaName is string && data.wilayaName.size() >= 1 && data.wilayaName.size() <= 60 &&
+             data.address is string && data.address.size() >= 2 && data.address.size() <= 200 &&
+             data.latitude is number && data.latitude >= 18.0 && data.latitude <= 38.0 &&
+             data.longitude is number && data.longitude >= -9.0 && data.longitude <= 12.5 &&
+             data.availableItems is string && data.availableItems.size() <= 300 &&
+             data.status in ['pending', 'verified'] &&
+             data.confirmationsCount is int && data.confirmationsCount >= 1 && data.confirmationsCount <= 100000 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 60 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShopConfirmation(data, shopId) {
+      return data.keys().hasAll(['userId', 'shopId', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'shopId', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.shopId == shopId &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+               'nameAr', 'brand', 'category', 'safetyStatus',
+               'verificationStatus', 'lastVerifiedDate', 'notesAr',
+               'submittedBy', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'nameAr', 'brand', 'category', 'safetyStatus',
+               'verificationStatus', 'lastVerifiedDate', 'notesAr',
+               'submittedBy', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.nameAr is string && data.nameAr.size() >= 2 && data.nameAr.size() <= 120 &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+             data.category in ['sodas', 'dairy', 'canned', 'flours', 'snacks'] &&
+             data.safetyStatus in ['safe', 'traces', 'unsafe'] &&
+             data.verificationStatus in ['verified', 'suggested'] &&
+             data.lastVerifiedDate is string && data.lastVerifiedDate.size() >= 4 && data.lastVerifiedDate.size() <= 30 &&
+             data.notesAr is string && data.notesAr.size() <= 400 &&
+             data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll([
+               'authorId', 'authorName', 'authorWilaya', 'authorBadge',
+               'category', 'title', 'body', 'likesCount', 'commentsCount',
+               'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'authorId', 'authorName', 'authorWilaya', 'authorBadge',
+               'category', 'title', 'body', 'likesCount', 'commentsCount',
+               'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorWilaya is string && data.authorWilaya.size() >= 1 && data.authorWilaya.size() <= 60 &&
+             data.authorBadge in ['none', 'verified_contributor', 'wilaya_ambassador'] &&
+             data.category in ['question', 'recipe', 'tip', 'experience'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 1500 &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 100000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPostLike(data) {
+      return data.keys().hasAll(['userId', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidComment(data, postId) {
+      return data.keys().hasAll([
+               'postId', 'authorId', 'authorName', 'authorBadge',
+               'body', 'visibility', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'postId', 'authorId', 'authorName', 'authorBadge',
+               'body', 'visibility', 'createdAt'
+             ]) &&
+             data.postId == postId &&
+             data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorBadge in ['none', 'verified_contributor', 'wilaya_ambassador'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+               'reporterId', 'targetType', 'targetId', 'targetAuthorId',
+               'reason', 'details', 'status', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'reporterId', 'targetType', 'targetId', 'targetAuthorId',
+               'reason', 'details', 'status', 'createdAt'
+             ]) &&
+             data.reporterId == request.auth.uid &&
+             data.targetType in ['post', 'comment', 'shop', 'product'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.targetAuthorId is string && data.targetAuthorId.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 200 &&
+             data.details is string && data.details.size() <= 500 &&
+             data.status == 'open' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReferral(data, referralCode) {
+      return data.keys().hasAll([
+               'inviterId', 'inviterDisplayName', 'referralCode',
+               'redeemedCount', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'inviterId', 'inviterDisplayName', 'referralCode',
+               'redeemedCount', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.inviterId is string && data.inviterId.size() >= 1 && data.inviterId.size() <= 128 &&
+             data.inviterDisplayName is string && data.inviterDisplayName.size() >= 1 && data.inviterDisplayName.size() <= 60 &&
+             data.referralCode == referralCode &&
+             data.redeemedCount is int && data.redeemedCount >= 0 && data.redeemedCount <= 100000 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRedemption(data, referralCode) {
+      return data.keys().hasAll(['redeemerId', 'referralCode', 'createdAt']) &&
+             data.keys().hasOnly(['redeemerId', 'referralCode', 'createdAt']) &&
+             data.redeemerId == request.auth.uid &&
+             data.referralCode == referralCode &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. USERS & PRIVATE HEALTH SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().invitedCount == 0 &&
+                       incoming().verifiedShopsCount == 0;
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'wilayaCode', 'wilayaName', 'roleTag',
+                         'referredByCode', 'invitedCount', 'verifiedShopsCount',
+                         'adFreeUntilMillis', 'blockedUserIds', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /weightLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) && isValidWeightLog(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /vitamins/{vitaminId} {
+        allow get: if isOwner(userId) && isValidId(vitaminId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(vitaminId) && isValidVitamin(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(vitaminId) &&
+                         isValidVitamin(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'nameAr', 'dosage', 'frequency', 'takenToday',
+                           'reminderEnabled', 'reminderHour', 'lastTakenDateKey', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(vitaminId);
+      }
+    }
+
+    // --- 2. CROWDSOURCED GLUTEN-FREE SHOPS & 5-CONFIRMATION ENGINE ---
+    match /shops/{shopId} {
+      allow get: if isSignedIn() && isValidId(shopId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       isValidShop(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().confirmationsCount == 1;
+      allow update: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       isValidShop(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Distinct user confirmation with atomic threshold verification (5 confirmations -> verified)
+                         (
+                           !exists(/databases/$(database)/documents/shops/$(shopId)/confirmations/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/shops/$(shopId)/confirmations/$(request.auth.uid)) &&
+                           incoming().confirmationsCount == existing().confirmationsCount + 1 &&
+                           (
+                             (incoming().confirmationsCount >= 5 && incoming().status == 'verified') ||
+                             (incoming().confirmationsCount < 5 && incoming().status == 'pending')
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['confirmationsCount', 'status', 'updatedAt'])
+                         ) ||
+                         // Action 2: Shop creator edits descriptive metadata
+                         (
+                           existing().createdBy == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'category', 'wilayaCode', 'wilayaName', 'address', 'availableItems', 'updatedAt'
+                           ])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(shopId) && existing().createdBy == request.auth.uid;
+
+      match /confirmations/{confUid} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(confUid) && confUid == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(confUid) &&
+                         confUid == request.auth.uid &&
+                         isValidShopConfirmation(incoming(), shopId) &&
+                         existsAfter(/databases/$(database)/documents/shops/$(shopId));
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 3. PRODUCT DIRECTORY & USER SUBMISSIONS ---
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       incoming().submittedBy == request.auth.uid &&
+                       incoming().verificationStatus == 'suggested';
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       existing().submittedBy == request.auth.uid &&
+                       incoming().submittedBy == existing().submittedBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().verificationStatus == existing().verificationStatus &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nameAr', 'brand', 'category', 'safetyStatus', 'notesAr', 'lastVerifiedDate', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && isValidId(productId) && existing().submittedBy == request.auth.uid;
+    }
+
+    // --- 4. CELIAC SUPPORT COMMUNITY FEED ---
+    match /communityPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0;
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Author edits post content
+                         (
+                           existing().authorId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'updatedAt'])
+                         ) ||
+                         // Action 2: Atomic Like Add
+                         (
+                           !exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid)) &&
+                           incoming().likesCount == existing().likesCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+                         ) ||
+                         // Action 3: Atomic Like Remove
+                         (
+                           exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid)) &&
+                           !existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid)) &&
+                           incoming().likesCount == existing().likesCount - 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+                         ) ||
+                         // Action 4: Increment comments count when posting a comment
+                         (
+                           incoming().commentsCount == existing().commentsCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      match /likes/{likeUserId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likeUserId) && likeUserId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(likeUserId) &&
+                         likeUserId == request.auth.uid &&
+                         isValidPostLike(incoming()) &&
+                         exists(/databases/$(database)/documents/communityPosts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(likeUserId) && likeUserId == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().visibility == 'public';
+        allow list: if isSignedIn() && resource.data.visibility == 'public';
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         isValidComment(incoming(), postId) &&
+                         exists(/databases/$(database)/documents/communityPosts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().authorId == request.auth.uid;
+      }
+    }
+
+    // --- 5. UGC MODERATION REPORTS ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(reportId) && isValidReport(incoming());
+      allow update, delete: if false;
+    }
+
+    // --- 6. REFERRALS & IMPACT COUNTER ---
+    match /referrals/{referralCode} {
+      allow get: if isSignedIn() && isValidId(referralCode) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.inviterId == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       isValidId(referralCode) &&
+                       isValidReferral(incoming(), referralCode) &&
+                       incoming().inviterId == request.auth.uid &&
+                       incoming().redeemedCount == 0;
+      allow update: if isSignedIn() &&
+                       isValidId(referralCode) &&
+                       isValidReferral(incoming(), referralCode) &&
+                       incoming().inviterId == existing().inviterId &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Distinct user redeems referral code atomically
+                         (
+                           existing().inviterId != request.auth.uid &&
+                           !exists(/databases/$(database)/documents/referrals/$(referralCode)/redemptions/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/referrals/$(referralCode)/redemptions/$(request.auth.uid)) &&
+                           incoming().redeemedCount == existing().redeemedCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['redeemedCount', 'updatedAt'])
+                         ) ||
+                         // Action 2: Owner updates display name
+                         (
+                           existing().inviterId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['inviterDisplayName', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(referralCode) && existing().inviterId == request.auth.uid;
+
+      match /redemptions/{redeemerUid} {
+        allow get: if isSignedIn() && isValidId(referralCode) && isValidId(redeemerUid) && (
+          redeemerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/referrals/$(referralCode)).data.inviterId == request.auth.uid
+        );
+        allow list: if isSignedIn() && resource.data.redeemerId == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         isValidId(referralCode) &&
+                         isValidId(redeemerUid) &&
+                         redeemerUid == request.auth.uid &&
+                         isValidRedemption(incoming(), referralCode) &&
+                         exists(/databases/$(database)/documents/referrals/$(referralCode)) &&
+                         get(/databases/$(database)/documents/referrals/$(referralCode)).data.inviterId != request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
